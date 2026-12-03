@@ -58,6 +58,21 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
       { id: "test", name: "test", contextWindow: 32_000, maxTokens: 4096 },
       { id: "worker", name: "worker", reasoning: true, thinkingLevelMap: { xhigh: "xhigh" }, contextWindow: 32_000, maxTokens: 4096 },
     ] } } }));
+    await writeFile(join(agent, "AGENTS.md"), "Global context fixture\n");
+    await writeFile(join(cwd, "AGENTS.md"), "Workspace context fixture\n");
+    const globalExtensions = join(agent, "extensions");
+    const projectExtensions = join(cwd, ".pi", "extensions");
+    await mkdir(globalExtensions);
+    await mkdir(projectExtensions, { recursive: true });
+    await writeFile(join(globalExtensions, "fleet.ts"), `export { default } from ${JSON.stringify(extension)};`);
+    for (const [dir, name] of [[globalExtensions, "global_fixture"], [projectExtensions, "project_fixture"]]) {
+      await writeFile(join(dir, "fixture.ts"), `export default pi => pi.registerTool({
+        name: "${name}", label: "${name}", description: "Test discovery",
+        parameters: { type: "object", properties: {} },
+        async execute() { return { content: [{ type: "text", text: "loaded" }] }; },
+      });`);
+    }
+
     function parent(extra = [], env = {}) {
       const child = spawn(pi, ["--offline", "--no-approve", "--no-mcp", "--no-extensions", "--no-skills", "--no-context-files", "--mode", "rpc", "--model", "mock/test", "--thinking", "off", "-e", extension, ...extra],
         { cwd, env: { HOME: homedir(), PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_TELEMETRY: "0", ...env } });
@@ -108,9 +123,14 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
       }
       assert.fail(`Subagent did not reach ${expected} ${questionText ?? ""}.`);
     }
+    const widget = (id, state) => e => e.method === "setWidget" && e.widgetKey === "rpc-subagents" &&
+      e.widgetLines?.some(line => line.includes(id.slice(0, 8)) && line.includes(state));
     const first = await status("needs_reply", "Which version?");
-    const nested = requests.at(-1).tools.map(t => t.function.name).sort();
-    assert.deepEqual(nested, ["ask_parent", "bash", "edit", "find", "grep", "ls", "read", "write"]);
+    await p.find(widget(id, "needs_reply"));
+    const initialRequest = requests.at(-1);
+    assert.deepEqual(initialRequest.tools.map(t => t.function.name).sort(), ["ask_parent", "bash", "edit", "find", "global_fixture", "grep", "ls", "read", "write"]);
+    assert.match(JSON.stringify(initialRequest.messages), /Global context fixture/);
+    assert.match(JSON.stringify(initialRequest.messages), /Workspace context fixture/);
     const eventIndex = p.events.length;
     await p.rpc("prompt", { message: "Parent can take another turn now." });
     await p.find(e => e.type === "agent_settled", eventIndex);
@@ -122,6 +142,7 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
     assert.match(await p.command(`answer ${id} ${first.question.id} Wrong`), /No matching live question/);
     assert.match(await p.command(`answer ${id} ${second.question.id} Beta`), /Reply sent/);
     const done = await status("idle");
+    await p.find(widget(id, "idle"));
     assert.match(done.result, /both replies/);
     assert.equal(done.question, undefined);
     const duplicate = parent(["--session", state.sessionFile]);
@@ -129,13 +150,16 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
     duplicate.child.stdin.end();
     await duplicate.closed;
     assert.match(await p.command(`pause ${id}`), /: paused\./);
+    await p.find(widget(id, "paused"));
+    const beforeArchive = p.events.length;
     assert.match(await p.command(`archive ${id}`), /history kept/);
+    await p.find(e => e.method === "setWidget" && e.widgetKey === "rpc-subagents" && !e.widgetLines, beforeArchive);
     assert.equal(await p.command("list"), "No subagents.");
     assert.match(await p.command("all"), /archived/);
     p.child.stdin.end();
     await p.closed;
     const beforeRestore = requests.length;
-    p = parent(["--continue"]);
+    p = parent(["--continue", "--approve"]);
     assert.match(await p.command("all"), /archived/);
     assert.match(await p.command(`unarchive ${id}`), /no process started/);
     assert.equal(requests.length, beforeRestore);
@@ -145,6 +169,7 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
     const prior = JSON.stringify(requests.at(-1).messages);
     assert.match(prior, /Alpha/);
     assert.match(prior, /Beta/);
+    assert.ok(requests.at(-1).tools.some(t => t.function.name === "project_fixture"));
     await p.command(`send ${id} Ask before crash`);
     const pending = await status("needs_reply", "What to recover?");
     p.child.kill("SIGKILL");
@@ -193,6 +218,14 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
     assert.equal(JSON.parse(await p.command(`wait ${readonlyId}`)).state, "idle");
     const readonlyRequest = requests.findLast(r => r.model === "worker" && JSON.stringify(r.messages.at(-1)).includes("Read-only job"));
     assert.deepEqual(readonlyRequest?.tools.map(t => t.function.name).sort(), ["ask_parent", "find", "grep", "ls", "read"]);
+    await p.command(`pause ${readonlyId}`);
+    const isolated = await p.command("start --no-extensions --no-notify Isolated job");
+    const isolatedId = /^Subagent ([a-f0-9-]+): prompt accepted/.exec(isolated)?.[1];
+    assert.ok(isolatedId, isolated);
+    assert.equal(JSON.parse(await p.command(`wait ${isolatedId}`)).state, "idle");
+    const isolatedRequest = requests.findLast(r => JSON.stringify(r.messages.at(-1)).includes("Isolated job"));
+    assert.deepEqual(isolatedRequest?.tools.map(t => t.function.name).sort(), ["ask_parent", "bash", "edit", "find", "grep", "ls", "read", "write"]);
+    await p.command(`pause ${isolatedId}`);
 
     const notices = () => p.events.filter(e => e.type === "message_end" && e.message?.customType === "rpc-subagent-completion");
     assert.equal(notices().length, 0);
@@ -223,6 +256,7 @@ test("Pi RPC: background questions, stop/archive, exact transcript recovery, no 
     await p.closed;
     const beforeNotifyRestore = requests.length;
     p = parent(["--continue"]);
+    await p.find(widget(notifiedId, "paused"));
     assert.match(await p.command("list"), new RegExp(`${notifiedId} paused`));
     assert.equal(requests.length, beforeNotifyRestore);
     assert.equal(notices().length, 0);
@@ -249,7 +283,7 @@ for await (const line of createInterface({ input: process.stdin })) {
 }
 `, { mode: 0o700 });
     const failure = parent([], { PI_RPC_SUBAGENT_BIN: mockWorker });
-    const failureCreated = await failure.command("start Verify rejection handling");
+    const failureCreated = await failure.command("start --no-extensions Verify rejection handling");
     const failureId = /^Subagent ([a-f0-9-]+): prompt accepted/.exec(failureCreated)?.[1];
     assert.ok(failureId, failureCreated);
     await failure.find(e => e.message?.includes?.("needs reply (test-question)"));

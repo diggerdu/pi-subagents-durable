@@ -12,7 +12,7 @@ pi -e /home/alex/Repos/pi-rpc-subagents/extension.ts
 pi --continue -e /home/alex/Repos/pi-rpc-subagents/extension.ts
 ```
 
-Use `/subagents start <assignment>` to get a child ID, then `/subagents list` and `/subagents status <id>` for its state, last result, and any question ID. The parent model can also use `rpc_subagent`. Start with an explicit model and thinking level without changing the parent:
+Use `/subagents start <assignment>` to get a child ID, then `/subagents list` and `/subagents status <id>` for its state, last result, and any question ID. The parent TUI also shows child states above the editor. It displays up to four current or recent children, with live children first. Use `/subagents list` for the full list. RPC clients can display the same widget via Pi's `setWidget` event. The parent model can use `rpc_subagent`. Start with an explicit model and thinking level without changing the parent:
 
 ```json
 {"action":"start","model":"anthropic/claude-fable-5-2","thinking":"xhigh","text":"Run VectorCraft and revise the output."}
@@ -38,7 +38,8 @@ A prompt acknowledgement is not completion or proof the model has read it. If a 
 
 - A saved parent session is required. Registry, locks, and child JSONL are under `PI_CODING_AGENT_DIR/rpc-subagents/<parent-session-id>/` (normally `~/.pi/agent/rpc-subagents/`). The per-parent registry is independent of `/tree`; a new or forked session has its own registry. Restoration only lists state; it does not launch children, replay inputs, or retry tools.
 - A live child can be `idle` with a process still running. `paused` denotes a stopped child. If a prior process group or writer cannot be ruled out, `interrupted` blocks resume until cleanup can be confirmed. A missing transcript is an error, not permission to start a fresh child.
-- Up to four live children share the current workspace. New children have all built-in coding tools (`read`, `grep`, `find`, `ls`, `edit`, `write`, and `bash`) plus `ask_parent`, with no extra approval prompt. This is not a sandbox: Bash runs with your OS user's access. Other extensions, skills, and MCP tools are not loaded in the child. `start-write` remains an alias for `start`. Saved children keep their original permissions when resumed.
+- Up to four live children share the current workspace. New children have all built-in coding tools (`read`, `grep`, `find`, `ls`, `edit`, `write`, and `bash`) plus `ask_parent`, with no extra approval prompt. This is not a sandbox: Bash runs with your OS user's access. `start-write` remains an alias for `start`. Saved children keep their original permissions when resumed.
+- Children load `AGENTS.md` and `CLAUDE.md` through Pi's normal context discovery. New full-access children also load discovered extensions and their tools. Project-local extensions require a trusted parent session. Pass `extensions: false` or `--no-extensions` to opt out. Read-only children and children created before extension discovery was added keep discovery disabled. Skills and MCP remain disabled.
 - Normal pause aborts Bash through Pi. After a forced kill, check for leftover processes: Bash jobs can outlive the worker process group.
 - This is the standalone transport and lifecycle implementation. Trellis role definitions, task-context injection and its existing synchronous callers are not yet integrated. There is no detached supervisor or automatic workspace isolation.
 
