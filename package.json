@@ -1,11 +1,13 @@
 {
   "name": "pi-rpc-subagents",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "keywords": ["pi-package"],
   "scripts": { "test": "node --test smoke.test.mjs" },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.5.2 <2",
-    "@earendil-works/pi-coding-agent": ">=1.5.2 <2",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
     "typebox": "*"
   },
   "engines": { "node": ">=22.19" },

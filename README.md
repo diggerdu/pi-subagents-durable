@@ -7,9 +7,13 @@ Run a background Pi child per assignment without holding the parent tool call op
 Requires Linux with `flock`, Node 22, and Pi 1.5.2. Launch the parent from the project you want the child to work in:
 
 ```sh
-pi -e /home/alex/Repos/pi-rpc-subagents/extension.ts
+# Install from GitHub
+pi install git:github.com/diggerdu/pi-subagents-durable
+
+# Or run from a local checkout
+pi -e ~/Repos/pi_maintain/plugins/pi-rpc-subagents/extension.ts
 # Reopen the parent without launching any child:
-pi --continue -e /home/alex/Repos/pi-rpc-subagents/extension.ts
+pi --continue -e ~/Repos/pi_maintain/plugins/pi-rpc-subagents/extension.ts
 ```
 
 Use `/subagents start <assignment>` to get a child ID, then `/subagents list` and `/subagents status <id>` for its state, last result, and any question ID. The parent TUI also shows child states above the editor. It displays up to four current or recent children, with live children first. Use `/subagents list` for the full list. RPC clients can display the same widget via Pi's `setWidget` event. The parent model can use `rpc_subagent`. Start with an explicit model and thinking level without changing the parent:
