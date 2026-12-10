@@ -1,20 +1,31 @@
-# Pi RPC subagents
+# pi-subagents-durable
 
-Run a background Pi child per assignment without holding the parent tool call open. Each child keeps its own Pi conversation and can ask its parent questions over RPC.
+Run a background Pi child per assignment without holding the parent tool call open. Each child keeps its own Pi conversation, can ask its parent questions over RPC, and can be paused, archived, and resumed across restarts.
 
-## Try locally
+## Installation
 
-Requires Linux with `flock`, Node 22, and Pi 1.5.2. Launch the parent from the project you want the child to work in:
+Requires Linux with `flock`, Node 22+, and Pi 1.5.2+.
 
 ```sh
-# Install from GitHub
-pi install git:github.com/diggerdu/pi-subagents-durable
+# Install from npm
+pi install npm:pi-subagents-durable
 
-# Or run from a local checkout
-pi -e ~/Repos/pi_maintain/plugins/pi-rpc-subagents/extension.ts
-# Reopen the parent without launching any child:
-pi --continue -e ~/Repos/pi_maintain/plugins/pi-rpc-subagents/extension.ts
+# Try for a single session without adding to settings
+pi -e npm:pi-subagents-durable
+
+# Or install from GitHub
+pi install git:github.com/diggerdu/pi-subagents-durable
 ```
+
+Reload active Pi sessions with `/reload`. For local development from a checkout:
+
+```sh
+pi -e ./extension.ts
+# Reopen the parent without launching any child:
+pi --continue -e ./extension.ts
+```
+
+## Usage
 
 Use `/subagents start <assignment>` to get a child ID, then `/subagents list` and `/subagents status <id>` for its state, last result, and any question ID. The parent TUI also shows child states above the editor. It displays up to four current or recent children, with live children first. Use `/subagents list` for the full list. RPC clients can display the same widget via Pi's `setWidget` event. The parent model can use `rpc_subagent`. Start with an explicit model and thinking level without changing the parent:
 

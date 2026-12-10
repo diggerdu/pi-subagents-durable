@@ -1,15 +1,43 @@
 {
-  "name": "pi-rpc-subagents",
+  "name": "pi-subagents-durable",
   "version": "0.2.0",
-  "private": true,
   "type": "module",
-  "keywords": ["pi-package"],
-  "scripts": { "test": "node --test smoke.test.mjs" },
+  "description": "Background subagents for Pi with two-way conversations, pause and archive controls, and durable transcript recovery across restarts.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "subagents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/diggerdu/pi-subagents-durable.git"
+  },
+  "homepage": "https://github.com/diggerdu/pi-subagents-durable#readme",
+  "bugs": {
+    "url": "https://github.com/diggerdu/pi-subagents-durable/issues"
+  },
+  "files": [
+    "extension.ts",
+    "child.ts",
+    "rpc.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
     "typebox": "*"
   },
-  "engines": { "node": ">=22.19" },
-  "pi": { "extensions": ["./extension.ts"] }
+  "pi": {
+    "extensions": [
+      "./extension.ts"
+    ]
+  }
 }
